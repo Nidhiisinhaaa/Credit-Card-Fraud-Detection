@@ -1,0 +1,247 @@
+{% extends "base.html" %}
+{% block title %}Home — FraudShield AI{% endblock %}
+
+{% block content %}
+
+<!-- ── Hero ─────────────────────────────────────────────────────────────────── -->
+<section class="hero-section text-center py-5 mb-4">
+  <div class="hero-badge mb-4 fade-in">
+    <i class="bi bi-cpu-fill"></i>
+    Machine Learning &nbsp;·&nbsp; XGBoost &nbsp;·&nbsp; SMOTE
+  </div>
+
+  <h1 class="hero-title mb-3 fade-in fade-in-1">
+    Credit Card<br>
+    <span class="gradient-text">Fraud Detection</span>
+  </h1>
+
+  <p class="hero-sub mx-auto mb-5 fade-in fade-in-2">
+    Real-time and batch fraud detection powered by ensemble machine learning.
+    Built on the ULB Kaggle dataset with 284,807 European cardholder transactions.
+  </p>
+
+  {% if not model_ready %}
+  <div class="alert alert-warning d-inline-flex align-items-center gap-2 px-4 py-3 fade-in fade-in-3">
+    <i class="bi bi-exclamation-triangle-fill fs-5"></i>
+    <span>Model not found. Run <code>python train_model.py</code> first.</span>
+  </div>
+  {% else %}
+  <div class="d-flex justify-content-center gap-3 flex-wrap fade-in fade-in-3">
+    <a href="{{ url_for('predict') }}" class="btn btn-gold btn-lg px-5 py-2">
+      <i class="bi bi-search me-2"></i>Single Predict
+    </a>
+    <a href="{{ url_for('batch') }}" class="btn btn-outline-gold btn-lg px-5 py-2">
+      <i class="bi bi-table me-2"></i>Batch Upload
+    </a>
+    <a href="{{ url_for('dashboard') }}" class="btn btn-outline-secondary btn-lg px-4 py-2">
+      <i class="bi bi-bar-chart-line me-2"></i>Dashboard
+    </a>
+  </div>
+  {% endif %}
+</section>
+
+<!-- ── Stat Cards ─────────────────────────────────────────────────────────────── -->
+<div class="row g-4 mb-5">
+  <div class="col-6 col-md-3 fade-in fade-in-1">
+    <div class="stat-card text-center">
+      <span class="stat-icon"><i class="bi bi-credit-card-2-front text-info"></i></span>
+      <div class="stat-value">284,807</div>
+      <div class="stat-label">Total Transactions</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3 fade-in fade-in-2">
+    <div class="stat-card text-center">
+      <span class="stat-icon"><i class="bi bi-exclamation-diamond text-danger"></i></span>
+      <div class="stat-value text-danger">492</div>
+      <div class="stat-label">Fraud Cases</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3 fade-in fade-in-3">
+    <div class="stat-card text-center">
+      <span class="stat-icon"><i class="bi bi-percent text-gold"></i></span>
+      <div class="stat-value text-gold">0.17%</div>
+      <div class="stat-label">Fraud Rate</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3 fade-in fade-in-4">
+    <div class="stat-card text-center">
+      <span class="stat-icon"><i class="bi bi-graph-up-arrow text-success"></i></span>
+      <div class="stat-value text-success">97.4%</div>
+      <div class="stat-label">ROC-AUC Score</div>
+    </div>
+  </div>
+</div>
+
+<!-- ── Problem + Dataset ──────────────────────────────────────────────────────── -->
+<div class="row g-4 mb-5">
+  <div class="col-lg-6 fade-in fade-in-1">
+    <div class="info-card h-100">
+      <div class="info-card-header">
+        <i class="bi bi-question-circle text-gold me-2"></i>Problem Statement
+      </div>
+      <div class="info-card-body">
+        <p class="mb-3" style="color:var(--text-muted); font-size:0.92rem;">
+          Credit card fraud costs <strong style="color:#fff">billions of dollars</strong> annually.
+          Detecting it automatically is hard because:
+        </p>
+        <ul class="feature-list">
+          <li>
+            <i class="bi bi-dot text-gold fs-5"></i>
+            <span>Fraud is <strong>rare</strong> — only 0.17% of all transactions</span>
+          </li>
+          <li>
+            <i class="bi bi-dot text-gold fs-5"></i>
+            <span>Features are <strong>anonymised</strong> via PCA for cardholder privacy</span>
+          </li>
+          <li>
+            <i class="bi bi-dot text-gold fs-5"></i>
+            <span>Naive "always Legit" model gets 99.83% accuracy — catches <em>zero</em> fraud</span>
+          </li>
+          <li>
+            <i class="bi bi-dot text-gold fs-5"></i>
+            <span>False negatives (missed fraud) cost far more than false positives</span>
+          </li>
+        </ul>
+        <div class="insight-box mt-4">
+          <i class="bi bi-lightbulb-fill text-gold me-2"></i>
+          <strong>Key insight:</strong> Accuracy is meaningless on imbalanced data.
+          We optimise for <span class="text-gold fw-700">Recall</span> and
+          <span class="text-gold fw-700">ROC-AUC</span>.
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-6 fade-in fade-in-2">
+    <div class="info-card h-100">
+      <div class="info-card-header">
+        <i class="bi bi-database text-gold me-2"></i>Dataset Details
+      </div>
+      <div class="info-card-body">
+        <p style="color:var(--text-muted); font-size:0.92rem;" class="mb-3">
+          Source:
+          <a href="https://www.kaggle.com/datasets/mlg-ulb/creditcardfraud"
+             target="_blank" class="gold-link">ULB Machine Learning Group (Kaggle)</a>
+          — European cardholder transactions, September 2013.
+        </p>
+        <div class="schema-table">
+          <div class="schema-row schema-header">
+            <span>Column</span><span>Description</span>
+          </div>
+          <div class="schema-row">
+            <code>Time</code><span style="color:var(--text-muted)">Seconds elapsed since first transaction</span>
+          </div>
+          <div class="schema-row">
+            <code>V1 – V28</code><span style="color:var(--text-muted)">PCA-transformed anonymised features</span>
+          </div>
+          <div class="schema-row">
+            <code>Amount</code><span style="color:var(--text-muted)">Transaction amount (EUR)</span>
+          </div>
+          <div class="schema-row schema-target">
+            <code>Class</code><span><strong>0</strong> = Legit &nbsp;|&nbsp; <strong>1</strong> = Fraud</span>
+          </div>
+        </div>
+
+        <!-- Imbalance visual bar -->
+        <div class="mt-4">
+          <div class="d-flex justify-content-between mb-1" style="font-size:0.78rem; color:var(--text-muted);">
+            <span>Legit (99.83%)</span>
+            <span>Fraud (0.17%)</span>
+          </div>
+          <div style="height:10px; border-radius:100px; background: rgba(40,167,69,0.4); position:relative; overflow:hidden;">
+            <div style="position:absolute; top:0; right:0; width:0.17%; height:100%; background: linear-gradient(90deg,#dc3545,#ff4d5e); border-radius:100px;"></div>
+          </div>
+          <p style="font-size:0.74rem; color:var(--text-faint); margin-top:6px;">
+            Dataset imbalance visualised — fraud is barely visible at this scale
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── ML Pipeline ────────────────────────────────────────────────────────────── -->
+<div class="info-card mb-5 fade-in">
+  <div class="info-card-header">
+    <i class="bi bi-cpu text-gold me-2"></i>ML Pipeline Overview
+  </div>
+  <div class="info-card-body">
+    <div class="pipeline-steps">
+      <div class="pipeline-step">
+        <div class="step-num">1</div>
+        <div class="step-content">
+          <div class="step-title">Load & EDA</div>
+          <div class="step-desc">Load 284K rows. Analyse 0.17% fraud rate. Visualise imbalance.</div>
+        </div>
+      </div>
+      <div class="pipeline-arrow d-none d-lg-block"><i class="bi bi-arrow-right"></i></div>
+      <div class="pipeline-step">
+        <div class="step-num">2</div>
+        <div class="step-content">
+          <div class="step-title">Scale Features</div>
+          <div class="step-desc">StandardScaler on Time & Amount. V1–V28 already PCA-scaled.</div>
+        </div>
+      </div>
+      <div class="pipeline-arrow d-none d-lg-block"><i class="bi bi-arrow-right"></i></div>
+      <div class="pipeline-step">
+        <div class="step-num">3</div>
+        <div class="step-content">
+          <div class="step-title">SMOTE</div>
+          <div class="step-desc">Synthesise fraud samples on train set only. Test stays untouched.</div>
+        </div>
+      </div>
+      <div class="pipeline-arrow d-none d-lg-block"><i class="bi bi-arrow-right"></i></div>
+      <div class="pipeline-step">
+        <div class="step-num">4</div>
+        <div class="step-content">
+          <div class="step-title">Train 3 Models</div>
+          <div class="step-desc">Logistic Regression, Random Forest, XGBoost — evaluated on test set.</div>
+        </div>
+      </div>
+      <div class="pipeline-arrow d-none d-lg-block"><i class="bi bi-arrow-right"></i></div>
+      <div class="pipeline-step">
+        <div class="step-num">5</div>
+        <div class="step-content">
+          <div class="step-title">Deploy Best</div>
+          <div class="step-desc">XGBoost wins on Recall + AUC. Saved for real-time inference.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── Feature Cards ──────────────────────────────────────────────────────────── -->
+<div class="row g-4">
+  <div class="col-md-4 fade-in fade-in-1">
+    <a href="{{ url_for('predict') }}" class="feature-card-link">
+      <div class="feature-card">
+        <span class="feature-icon"><i class="bi bi-search"></i></span>
+        <h5>Single Prediction</h5>
+        <p>Paste one transaction row (30 values) or use the quick-fill demo buttons to test the model instantly.</p>
+        <span class="feature-cta">Try it <i class="bi bi-arrow-right"></i></span>
+      </div>
+    </a>
+  </div>
+  <div class="col-md-4 fade-in fade-in-2">
+    <a href="{{ url_for('batch') }}" class="feature-card-link">
+      <div class="feature-card">
+        <span class="feature-icon"><i class="bi bi-upload"></i></span>
+        <h5>Batch Processing</h5>
+        <p>Upload any CSV file with the same schema. Get predictions for all rows with a downloadable results file.</p>
+        <span class="feature-cta">Upload CSV <i class="bi bi-arrow-right"></i></span>
+      </div>
+    </a>
+  </div>
+  <div class="col-md-4 fade-in fade-in-3">
+    <a href="{{ url_for('dashboard') }}" class="feature-card-link">
+      <div class="feature-card">
+        <span class="feature-icon"><i class="bi bi-bar-chart-line"></i></span>
+        <h5>Analytics Dashboard</h5>
+        <p>ROC curves, confusion matrix, model comparison charts, and real-time dataset distribution analytics.</p>
+        <span class="feature-cta">View dashboard <i class="bi bi-arrow-right"></i></span>
+      </div>
+    </a>
+  </div>
+</div>
+
+{% endblock %}

@@ -1,0 +1,241 @@
+{% extends "base.html" %}
+{% block title %}Batch — FraudShield AI{% endblock %}
+
+{% block content %}
+
+<div class="page-header mb-4 fade-in">
+  <h2 class="page-title">
+    <i class="bi bi-table text-gold me-2"></i>Batch Transaction Analysis
+  </h2>
+  <p class="page-sub">
+    Upload a CSV file with the same schema as the training data.
+    All rows are scored and fraud cases highlighted automatically.
+  </p>
+</div>
+
+{% if not has_results %}
+<!-- ── Upload Zone ─────────────────────────────────────────────────────────── -->
+<div class="row justify-content-center">
+  <div class="col-lg-7">
+
+    <div class="info-card fade-in fade-in-1">
+      <div class="info-card-header">
+        <i class="bi bi-cloud-upload text-gold me-2"></i>Upload CSV File
+      </div>
+      <div class="info-card-body">
+        <form method="POST" enctype="multipart/form-data" id="batchForm">
+          <div class="upload-zone" id="uploadZone">
+            <input type="file" name="file" id="fileInput" accept=".csv" class="upload-input" required />
+            <span class="upload-icon"><i class="bi bi-cloud-arrow-up"></i></span>
+            <p class="upload-text">Drag & drop your CSV here</p>
+            <p class="upload-hint">or click to browse &nbsp;·&nbsp; .csv files only</p>
+            <p class="upload-filename" id="fileNameDisplay">No file selected</p>
+          </div>
+
+          <div class="schema-note mt-3 d-flex align-items-start gap-2">
+            <i class="bi bi-info-circle text-gold mt-1 flex-shrink-0"></i>
+            <div>
+              <strong>Required columns:</strong>
+              <code>Time, V1, V2, … V28, Amount</code>
+              &nbsp;— the <code>Class</code> column is optional (used for comparison if present).
+            </div>
+          </div>
+
+          <div class="d-flex gap-3 align-items-center mt-4">
+            <button type="submit" class="btn btn-gold px-5 py-2" id="uploadBtn">
+              <i class="bi bi-cpu me-2"></i>Analyse All Transactions
+            </button>
+            <span id="batchSpinner" class="d-none align-items-center gap-2">
+              <span class="spinner-border spinner-border-sm text-gold"></span>
+              <span style="color:var(--text-muted);font-size:0.85rem;">Processing…</span>
+            </span>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Format guide -->
+    <div class="info-card mt-4 fade-in fade-in-2">
+      <div class="info-card-header">
+        <i class="bi bi-file-text text-gold me-2"></i>CSV Format Guide
+      </div>
+      <div class="info-card-body">
+        <p style="color:var(--text-muted);font-size:0.88rem;" class="mb-2">Your CSV must have a header row. Example:</p>
+        <pre class="code-block">Time,V1,V2,...,V28,Amount
+0,-1.36,-0.07,...,0.24,149.62
+1,1.19,0.26,...,-0.04,2.69</pre>
+        <ul class="format-tips mt-3">
+          <li><i class="bi bi-check-circle-fill text-success me-2"></i>All values must be numeric</li>
+          <li><i class="bi bi-check-circle-fill text-success me-2"></i>No missing / NaN values</li>
+          <li><i class="bi bi-check-circle-fill text-success me-2"></i>All 30 feature columns required</li>
+          <li><i class="bi bi-check-circle-fill text-success me-2"></i>Column order must match schema</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</div>
+
+{% else %}
+<!-- ── Results ─────────────────────────────────────────────────────────────── -->
+
+<!-- Summary Cards -->
+<div class="row g-3 mb-4">
+  <div class="col-6 col-md-3 fade-in fade-in-1">
+    <div class="stat-card text-center">
+      <span class="stat-icon"><i class="bi bi-list-ul text-info"></i></span>
+      <div class="stat-value">{{ total }}</div>
+      <div class="stat-label">Total Scanned</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3 fade-in fade-in-2">
+    <div class="stat-card text-center">
+      <span class="stat-icon"><i class="bi bi-exclamation-diamond text-danger"></i></span>
+      <div class="stat-value text-danger">{{ fraud_count }}</div>
+      <div class="stat-label">Fraud Detected</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3 fade-in fade-in-3">
+    <div class="stat-card text-center">
+      <span class="stat-icon"><i class="bi bi-check-circle text-success"></i></span>
+      <div class="stat-value text-success">{{ legit_count }}</div>
+      <div class="stat-label">Legitimate</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3 fade-in fade-in-4">
+    <div class="stat-card text-center">
+      <span class="stat-icon"><i class="bi bi-percent text-gold"></i></span>
+      <div class="stat-value text-gold">{{ "%.2f"|format(fraud_count / total * 100) }}%</div>
+      <div class="stat-label">Fraud Rate</div>
+    </div>
+  </div>
+</div>
+
+<!-- Fraud bar visual -->
+{% if fraud_count > 0 %}
+<div class="info-card mb-4 fade-in">
+  <div class="info-card-body py-3">
+    <div class="d-flex justify-content-between mb-2" style="font-size:0.8rem; color:var(--text-muted);">
+      <span><i class="bi bi-check-circle-fill text-success me-1"></i> Legit: {{ legit_count }}</span>
+      <span><i class="bi bi-exclamation-diamond-fill text-danger me-1"></i> Fraud: {{ fraud_count }}</span>
+    </div>
+    <div style="height:10px; border-radius:100px; background:rgba(40,167,69,0.3); overflow:hidden;">
+      <div style="width:{{ (fraud_count/total*100)|round(2) }}%; height:100%; background:linear-gradient(90deg,#dc3545,#ff4d5e); border-radius:100px; box-shadow:0 0 12px rgba(220,53,69,0.4); transition:width 1s ease;"></div>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+<!-- Action bar -->
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2 fade-in">
+  <h6 class="mb-0 fw-700" style="color:#dde;">
+    <i class="bi bi-table me-2 text-gold"></i>Prediction Results
+  </h6>
+  <div class="d-flex gap-2">
+    <a href="{{ url_for('download_results') }}" class="btn btn-gold btn-sm px-3 py-2">
+      <i class="bi bi-download me-1"></i>Download CSV
+    </a>
+    <a href="{{ url_for('batch') }}" class="btn btn-outline-secondary btn-sm px-3">
+      <i class="bi bi-arrow-repeat me-1"></i>New Upload
+    </a>
+  </div>
+</div>
+
+<!-- Table -->
+<div class="info-card fade-in">
+  <div class="info-card-body p-0">
+    <div class="table-responsive">
+      <table class="table table-hover results-table mb-0">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Amount ($)</th>
+            <th>Prediction</th>
+            <th>Fraud Probability</th>
+            {% if results and results[0].get('Actual') %}
+            <th>Actual</th>
+            {% endif %}
+            <th style="min-width:140px;">Confidence</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in results %}
+          <tr class="{% if row.Prediction == 'Fraud' %}row-fraud{% endif %}">
+            <td class="text-muted fw-500">{{ row.Row }}</td>
+            <td class="fw-600">${{ "%.2f"|format(row.Amount) }}</td>
+            <td>
+              {% if row.Prediction == 'Fraud' %}
+                <span class="badge" style="background:rgba(220,53,69,0.25);color:#ff8080;border:1px solid rgba(220,53,69,0.4);padding:5px 10px;">
+                  <i class="bi bi-exclamation-diamond-fill me-1"></i>Fraud
+                </span>
+              {% else %}
+                <span class="badge" style="background:rgba(40,167,69,0.2);color:#7eff9a;border:1px solid rgba(40,167,69,0.3);padding:5px 10px;">
+                  <i class="bi bi-check-circle-fill me-1"></i>Legit
+                </span>
+              {% endif %}
+            </td>
+            <td>
+              <span class="fw-700 {% if row.Fraud_Prob >= 50 %}text-danger{% else %}text-success{% endif %}">
+                {{ row.Fraud_Prob }}%
+              </span>
+            </td>
+            {% if row.get('Actual') %}
+            <td>
+              <span class="badge {% if row.Actual == 'Fraud' %}bg-danger{% else %}bg-secondary{% endif %}">
+                {{ row.Actual }}
+              </span>
+            </td>
+            {% endif %}
+            <td>
+              <div class="mini-bar-track">
+                <div class="mini-bar-fill {% if row.Fraud_Prob >= 50 %}mini-bar-danger{% else %}mini-bar-success{% endif %}"
+                     style="width:{{ row.Fraud_Prob }}%"></div>
+              </div>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+{% endif %}
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+const zone      = document.getElementById("uploadZone");
+const fileInput = document.getElementById("fileInput");
+const display   = document.getElementById("fileNameDisplay");
+
+if (fileInput) {
+  fileInput.addEventListener("change", () => {
+    if (fileInput.files[0]) {
+      display.textContent = fileInput.files[0].name;
+      zone.style.borderColor = "var(--gold)";
+    }
+  });
+}
+if (zone) {
+  zone.addEventListener("dragover", e => { e.preventDefault(); zone.classList.add("drag-over"); });
+  zone.addEventListener("dragleave", ()=> zone.classList.remove("drag-over"));
+  zone.addEventListener("drop", e => {
+    e.preventDefault();
+    zone.classList.remove("drag-over");
+    fileInput.files = e.dataTransfer.files;
+    display.textContent = fileInput.files[0]?.name || "No file selected";
+    zone.style.borderColor = "var(--gold)";
+  });
+}
+const batchForm = document.getElementById("batchForm");
+if (batchForm) {
+  batchForm.addEventListener("submit", () => {
+    const sp = document.getElementById("batchSpinner");
+    sp.classList.remove("d-none");
+    sp.classList.add("d-flex");
+    document.getElementById("uploadBtn").disabled = true;
+  });
+}
+</script>
+{% endblock %}

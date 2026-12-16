@@ -1,0 +1,216 @@
+{% extends "base.html" %}
+{% block title %}Predict — FraudShield AI{% endblock %}
+
+{% block content %}
+
+<div class="page-header mb-4 fade-in">
+  <h2 class="page-title">
+    <i class="bi bi-search text-gold me-2"></i>Single Transaction Prediction
+  </h2>
+  <p class="page-sub">
+    Paste a row of 30 comma-separated values: <code>Time, V1 … V28, Amount</code>.
+    Use the quick-fill buttons below for an instant demo.
+  </p>
+</div>
+
+<div class="row g-4">
+
+  <!-- ── Left: Input ──────────────────────────────────────────────────────────── -->
+  <div class="col-lg-7">
+    <div class="info-card fade-in fade-in-1">
+      <div class="info-card-header">
+        <i class="bi bi-input-cursor-text text-gold me-2"></i>Transaction Input
+      </div>
+      <div class="info-card-body">
+
+        <!-- Quick-fill buttons -->
+        <div class="d-flex gap-2 mb-4 flex-wrap">
+          <button type="button" class="btn btn-sm px-3 py-2"
+                  style="background:rgba(220,53,69,0.15);border:1px solid rgba(220,53,69,0.4);color:#ff8080;border-radius:8px;font-weight:600;transition:all 0.2s"
+                  onmouseover="this.style.background='rgba(220,53,69,0.25)'"
+                  onmouseout="this.style.background='rgba(220,53,69,0.15)'"
+                  onclick="loadSample('fraud')">
+            <i class="bi bi-exclamation-diamond-fill me-1"></i>Sample Fraud
+          </button>
+          <button type="button" class="btn btn-sm px-3 py-2"
+                  style="background:rgba(40,167,69,0.15);border:1px solid rgba(40,167,69,0.4);color:#7eff9a;border-radius:8px;font-weight:600;transition:all 0.2s"
+                  onmouseover="this.style.background='rgba(40,167,69,0.25)'"
+                  onmouseout="this.style.background='rgba(40,167,69,0.15)'"
+                  onclick="loadSample('legit')">
+            <i class="bi bi-check-circle-fill me-1"></i>Sample Legit
+          </button>
+          <button type="button" class="btn btn-outline-secondary btn-sm px-3"
+                  onclick="clearInput()">
+            <i class="bi bi-x-circle me-1"></i>Clear
+          </button>
+        </div>
+
+        <form method="POST" action="{{ url_for('predict') }}" id="predictForm">
+          <div class="mb-3">
+            <label for="row_values" class="form-label fw-600" style="color:#ccd;">
+              30 comma-separated values — <code>Time, V1, V2 … V28, Amount</code>
+            </label>
+            <textarea
+              id="row_values" name="row_values"
+              class="form-control code-textarea"
+              rows="6"
+              placeholder="e.g.  0, -1.3598, -0.0728, 2.5363, 1.3782, -0.3383, 0.4624, 0.2396, 0.0987, 0.3638, 0.0908, -0.5516, -0.6178, -0.9914, -0.3112, 1.4682, -0.4704, 0.2080, 0.0258, 0.4040, 0.2514, -0.0183, 0.2778, -0.1105, 0.0669, 0.1285, -0.1891, 0.1336, -0.0211, 149.62"
+              required
+            >{{ input_values }}</textarea>
+            <div class="form-text mt-2" style="color:var(--text-faint); font-size:0.8rem;">
+              <i class="bi bi-info-circle me-1 text-gold"></i>
+              V1–V28 are PCA-anonymised — you cannot derive them manually. Use the quick-fill buttons above.
+            </div>
+          </div>
+
+          <div class="d-flex gap-3 align-items-center mt-4">
+            <button type="submit" class="btn btn-gold px-5 py-2" style="font-size:0.95rem;">
+              <i class="bi bi-cpu me-2"></i>Analyse Transaction
+            </button>
+            <span id="loadingSpinner" class="d-none align-items-center gap-2">
+              <span class="spinner-border spinner-border-sm text-gold"></span>
+              <span style="color:var(--text-muted);font-size:0.85rem;">Analysing…</span>
+            </span>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Column Reference -->
+    <div class="info-card mt-4 fade-in fade-in-2">
+      <div class="info-card-header">
+        <i class="bi bi-list-ol text-gold me-2"></i>Column Reference (30 values in order)
+      </div>
+      <div class="info-card-body">
+        <div class="col-ref-grid">
+          <span class="col-badge time-badge">1. Time</span>
+          {% for i in range(1, 29) %}
+          <span class="col-badge v-badge">{{ i+1 }}. V{{ i }}</span>
+          {% endfor %}
+          <span class="col-badge amt-badge">30. Amount</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Right: Result ────────────────────────────────────────────────────────── -->
+  <div class="col-lg-5">
+    {% if result %}
+    <div class="result-card {% if result.label == 'Fraud' %}result-fraud{% else %}result-legit{% endif %} fade-in">
+      <div class="result-header">
+        <span class="result-icon">
+          {% if result.label == 'Fraud' %}
+            <i class="bi bi-shield-x"></i>
+          {% else %}
+            <i class="bi bi-shield-check"></i>
+          {% endif %}
+        </span>
+        <div>
+          <div class="result-label">{{ result.label }}</div>
+          <div style="font-size:0.78rem; color:var(--text-muted); margin-top:2px; font-weight:500;">
+            Model: XGBoost &nbsp;|&nbsp; Threshold: 50%
+          </div>
+        </div>
+      </div>
+
+      <div class="result-body">
+        <div class="result-prob-label">Fraud Probability</div>
+        <div class="result-prob-value {% if result.label == 'Fraud' %}text-danger{% else %}text-success{% endif %}">
+          {{ result.probability }}%
+        </div>
+
+        <div class="conf-bar-track mt-3 mb-4">
+          <div class="conf-bar-fill {% if result.label == 'Fraud' %}conf-bar-danger{% else %}conf-bar-success{% endif %}"
+               style="width: {{ result.probability }}%"></div>
+        </div>
+
+        <div class="result-meta">
+          <div class="result-meta-item">
+            <span class="meta-label"><i class="bi bi-currency-dollar me-1"></i>Transaction Amount</span>
+            <span class="meta-value">${{ "%.2f"|format(result.amount) }}</span>
+          </div>
+          <div class="result-meta-item">
+            <span class="meta-label"><i class="bi bi-cpu me-1"></i>Model Decision</span>
+            <span class="meta-value {% if result.label == 'Fraud' %}text-danger{% else %}text-success{% endif %} fw-700">
+              {{ result.label }}
+            </span>
+          </div>
+          <div class="result-meta-item">
+            <span class="meta-label"><i class="bi bi-sliders me-1"></i>Decision Threshold</span>
+            <span class="meta-value">≥ 50%</span>
+          </div>
+        </div>
+
+        {% if result.label == 'Fraud' %}
+        <div class="alert-box alert-fraud mt-4">
+          <i class="bi bi-exclamation-octagon-fill me-2"></i>
+          <strong>Alert:</strong> This transaction is flagged as potentially fraudulent.
+          Immediate review recommended.
+        </div>
+        {% else %}
+        <div class="alert-box alert-legit mt-4">
+          <i class="bi bi-check-circle-fill me-2"></i>
+          <strong>Cleared:</strong> This transaction appears to be legitimate.
+          No action required.
+        </div>
+        {% endif %}
+      </div>
+    </div>
+
+    {% else %}
+    <!-- Placeholder -->
+    <div class="result-placeholder fade-in">
+      <span class="placeholder-icon"><i class="bi bi-shield-shaded"></i></span>
+      <p class="placeholder-text">Prediction result will appear here</p>
+      <p class="placeholder-sub">Paste a transaction row or use the quick-fill buttons, then click Analyse.</p>
+    </div>
+    {% endif %}
+
+    <!-- How it works -->
+    <div class="info-card mt-4 fade-in fade-in-3">
+      <div class="info-card-header">
+        <i class="bi bi-gear text-gold me-2"></i>How It Works
+      </div>
+      <div class="info-card-body">
+        <ol class="how-list">
+          <li>Parse your 30 comma-separated values.</li>
+          <li><code>Time</code> and <code>Amount</code> are scaled using the trained StandardScaler.</li>
+          <li>XGBoost outputs a fraud probability between 0% and 100%.</li>
+          <li>Probability ≥ 50% → <span class="text-danger fw-600">Fraud</span> alert is raised.</li>
+        </ol>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+  const SAMPLES = {
+    fraud: {{ samples.fraud | tojson }},
+    legit: {{ samples.legit | tojson }}
+  };
+</script>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+function loadSample(type) {
+  const ta = document.getElementById("row_values");
+  ta.value = SAMPLES[type] || "";
+  ta.style.borderColor = type === 'fraud' ? 'rgba(220,53,69,0.6)' : 'rgba(40,167,69,0.6)';
+  ta.focus();
+}
+function clearInput() {
+  const ta = document.getElementById("row_values");
+  ta.value = "";
+  ta.style.borderColor = '';
+  ta.focus();
+}
+document.getElementById("predictForm").addEventListener("submit", function() {
+  const s = document.getElementById("loadingSpinner");
+  s.classList.remove("d-none");
+  s.classList.add("d-flex");
+});
+</script>
+{% endblock %}
